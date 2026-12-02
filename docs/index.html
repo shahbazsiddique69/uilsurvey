@@ -589,7 +589,7 @@ function renderQuotas() {
     </tr>`;
   }).join("");
   document.getElementById("qTable").innerHTML = `<thead><tr><th>Ward</th><th>Status</th><th>Total</th>
-    ${GROUPS.map(([, l]) => `<th>${l}<small>target 10 · paid up to 15</small></th>`).join("")}<th>Other types<small>sometimes, 25+ not reg., no type · paid up to 20</small></th><th>Female<small>target 30%</small></th><th>Still needed<small>focus here</small></th></tr></thead><tbody>${body}</tbody>`;
+    ${GROUPS.map(([, l]) => `<th>${l}</th>`).join("")}<th>Other types</th><th>Female</th><th>Still needed</th></tr></thead><tbody>${body}</tbody>`;
   document.getElementById("qPayNote").textContent = `So far: ${DATA.meta.unpaid_accepted ?? 0} accepted survey(s) are not paid.`;
 }
 
