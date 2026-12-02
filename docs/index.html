@@ -107,6 +107,17 @@
   .bul .bt span { color: var(--muted); }
   .bul .bt .need { font-weight: 600; }
   .qtbl td { vertical-align: middle; }
+  /* ward quotas table: fit the screen width, no sideways scrolling */
+  #qTable { table-layout: fixed; width: 100%; }
+  #qTable th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+  .qtbl th small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  #qTable td { overflow-wrap: anywhere; }
+  #qTable .bul { min-width: 0; }
+  #qTable .bul .bt { white-space: normal; }
+  #qTable .st { white-space: normal; }
+  #qTable th:nth-child(1) { width: 9%; }  #qTable th:nth-child(2) { width: 9%; }  #qTable th:nth-child(3) { width: 7%; }
+  #qTable th:nth-child(n+4):nth-child(-n+7) { width: 10.5%; }
+  #qTable th:nth-child(8) { width: 12%; } #qTable th:nth-child(9) { width: 9%; } #qTable th:nth-child(10) { width: 12%; }
   /* header row stays visible while the page scrolls (the wrapper must not be its own scroll box) */
   .tablewrap.stickyhead { overflow: visible; }
   .tablewrap.stickyhead .stbl th { position: sticky; top: -18px; z-index: 3; box-shadow: 0 1px 0 var(--line); }
@@ -567,7 +578,7 @@ function renderQuotas() {
                   other(q) > QUOTA.maxOther ? `other types +${other(q) - QUOTA.maxOther}` : ""].filter(Boolean).join(", ");
     const fp = q.total ? Math.round(100 * q.female / q.total) : 0;
     return `<tr class="${q.state === "bad" ? "bad" : ""}">
-      <td style="white-space:nowrap"><b>Ward ${p.ward}</b><br><span class="note"><span class="sw" style="background:${p.colour}"></span>Team ${p.team} · ${p.team_name}</span></td>
+      <td><b style="white-space:nowrap">Ward ${p.ward}</b><br><span class="note"><span class="sw" style="background:${p.colour}"></span>Team ${p.team} · ${p.team_name}</span></td>
       <td>${stChip[q.state]}</td>
       <td><div class="bul"><div class="bt"><b>${q.total}</b> accepted</div></div>${q.unpaid ? `<div class="ownote" style="color:var(--bad)">${q.unpaid} not paid</div>` : ""}</td>
       ${GROUPS.map(([k]) => `<td>${bullet(q.g[k], QUOTA.minGroup, false, "", QUOTA.perGroup)}</td>`).join("")}
@@ -578,7 +589,7 @@ function renderQuotas() {
     </tr>`;
   }).join("");
   document.getElementById("qTable").innerHTML = `<thead><tr><th>Ward</th><th>Status</th><th>Total</th>
-    ${GROUPS.map(([, l]) => `<th>${l} (target 10 · paid up to 15)</th>`).join("")}<th>Other types: sometimes votes, 25+ not registered, no type (paid up to 20)</th><th>Female (30%)</th><th>Still needed — focus here</th></tr></thead><tbody>${body}</tbody>`;
+    ${GROUPS.map(([, l]) => `<th>${l}<small>target 10 · paid up to 15</small></th>`).join("")}<th>Other types<small>sometimes, 25+ not reg., no type · paid up to 20</small></th><th>Female<small>target 30%</small></th><th>Still needed<small>focus here</small></th></tr></thead><tbody>${body}</tbody>`;
   document.getElementById("qPayNote").textContent = `So far: ${DATA.meta.unpaid_accepted ?? 0} accepted survey(s) are not paid.`;
 }
 
