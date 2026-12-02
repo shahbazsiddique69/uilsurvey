@@ -196,14 +196,13 @@
 
 <section class="survview" id="quotaView" hidden>
   <h2 style="margin:0">Ward quotas</h2>
-  <p class="note" style="margin:4px 0 0">Each ward: <b>60</b> accepted interviews — <b>at least 10 and at most 15</b> in each of the four groups below,
-    and at least <b>30% female (18 of 60)</b>. Two extra sample types — people who vote <b>“sometimes”</b> (মাঝে মাঝে যাই) and
-    <b>25+ not registered who will become DNCC voters</b> (ভবিষ্যতে ঢাকা উত্তর সিটি কর্পোরেশনের ভোটার হব) — count in the 60
-    and lower what the four groups need, but never below 10 each (so at most 20 of them together). Other 25+ non-registered are rejected (R13);
-    a non-registered 18–24 counts as <b>18–24 · didn't vote</b>.</p>
-  <p class="note" style="margin:4px 0 0"><b>Payment</b> (surveys first checked after <span class="payrun"></span>): an accepted survey beyond its type's limit or beyond 60 is
-    <b>over sampling — kept as an accepted sample, but not paid</b>. When a ward reaches 60 with fewer than 18 women, one payment is deducted
-    for each missing woman. <span id="qPayNote"></span></p>
+  <p class="note" style="margin:4px 0 0">Each ward: <b>at least 10</b> in each of the four groups below, and at least <b>30% women</b>.
+    All other surveys — people who vote <b>“sometimes”</b> (মাঝে মাঝে যাই), <b>25+ not registered who will become DNCC voters</b>
+    (ভবিষ্যতে ঢাকা উত্তর সিটি কর্পোরেশনের ভোটার হব) and surveys with no sample type — are one shared “other types” pool.
+    Other 25+ non-registered are rejected (R13); a non-registered 18–24 counts as <b>18–24 · didn't vote</b>.</p>
+  <p class="note" style="margin:4px 0 0"><b>Payment</b> (surveys first checked after <span class="payrun"></span>): each group is paid up to <b>15</b>,
+    the other types up to <b>20</b> together (at most 80 per ward). Beyond that is <b>over sampling — kept as an accepted sample, but not paid</b>.
+    Women below 30% is a warning only. <span id="qPayNote"></span></p>
   <div class="toolbar">
     <label class="check" style="margin:0"><input type="checkbox" id="qAll"> Show wards with no interviews yet</label>
     <label class="note" style="margin:0" for="qSort">Sort wards by</label>
@@ -465,7 +464,7 @@ function renderSurveyors() {
       <td class="num">${s.accepted}${pct(s.accepted)}</td>
       <td class="num rej">${s.rejected}${pct(s.rejected)}</td>
       <td class="num">${s.paid ?? s.accepted}</td>
-      <td class="num${s.unpaid ? " rej" : ""}" title="Accepted samples that are not paid (over sampling / female deduction)">${s.unpaid ?? 0}</td>
+      <td class="num${s.unpaid ? " rej" : ""}" title="Accepted samples that are not paid (over sampling)">${s.unpaid ?? 0}</td>
       <td class="num"><span class="chip${n && fp < LOW ? " low" : ""}">${n ? fp + "%" : "–"}</span></td>
       <td><div class="chips">${fem || '<span class="note">–</span>'}</div></td>
       <td><button class="btn primary" data-report="${esc(s.user)}">Report</button></td>
@@ -479,20 +478,19 @@ function renderSurveyors() {
 }
 
 // ====================================================================== quotas (shared rules)
-// Sample-size rule per ward: 60 in total; each of the 4 groups at least 10 and at most 15;
-// "sometimes votes" is its own type (counts in the 60, at most 60 - 4 x 10 = 20); at least 30% female.
-const QUOTA = { total: 60, perGroup: 15, minGroup: 10, femaleShare: 0.30 };
-QUOTA.maxSometimes = QUOTA.total - 4 * QUOTA.minGroup;                     // 20
-const FEMALE_TARGET = Math.ceil(QUOTA.total * QUOTA.femaleShare);          // 18 of 60
+// Sample-size rule per ward (3 Dec 2026, second version): no total cap. Each of the 4 groups: target at least 10,
+// paid up to 15. All other surveys ("sometimes votes", 25+ future DNCC voters, no sample type): paid up to 20
+// together (so at most 80 paid per ward). At least 30% women: a warning only.
+const QUOTA = { perGroup: 15, minGroup: 10, maxOther: 20, femaleShare: 0.30 };
+const femaleTarget = n => Math.ceil(n * QUOTA.femaleShare);
 const GROUPS = [["o_v", "25+ · voted"], ["o_n", "25+ · didn't vote"], ["y_v", "18–24 · voted"], ["y_n", "18–24 · didn't vote"]];
 const SOMETIMES = "Sometimes votes";
 const FUTURE = "25+ not registered (future DNCC voter)";
 const TYPE_LABEL = Object.fromEntries([...GROUPS, ["s", SOMETIMES], ["u", FUTURE]]);
-const extra = q => q.g.s + q.g.u;                                         // the two extra types share max 20
+const other = q => q.g.s + q.g.u + q.out;                                 // all other types: paid up to 20 together
 // sample type of one submission, worked out by the pipeline (same as for payment):
-// o_v / o_n / y_v / y_n, "s" = sometimes votes, null = no type (age, voter status or Q8 missing / refused)
+// o_v / o_n / y_v / y_n, "s" = sometimes votes, "u" = 25+ future DNCC voter, null = no type
 const group = s => s.stype || null;
-const PAY_LABEL = { OVER: "Over sampling", FEMALE: "Female-share deduction", NOGROUP: "No sample type", NOWARD: "No ward" };
 const C = { good: "var(--good)", warn: "#d98c00", bad: "var(--bad)", none: "#b8c0c8", acc: "#3b6fb6", rej: "#c62828" };
 
 function bullet(n, target, alarm, unit = "", max = target) {
@@ -513,14 +511,13 @@ function wardQuota(subs) {
     const g = group(s);
     if (g) q.g[g]++; else q.out++;
   }
-  // what is still needed: every group up to its minimum of 10, then any type up to 60
+  // targets: every group at least 10; women at least 30% of the ward's accepted samples (warning only)
   q.needs = Object.fromEntries(GROUPS.map(([k]) => [k, Math.max(0, QUOTA.minGroup - q.g[k])]));
-  q.needFemale = Math.max(0, FEMALE_TARGET - q.female);
+  q.femTarget = femaleTarget(q.total);
+  q.needFemale = Math.max(0, q.femTarget - q.female);
   const needGroups = Object.values(q.needs).reduce((a, b) => a + b, 0);
-  q.needAny = Math.max(0, QUOTA.total - q.total - needGroups);
-  q.full = q.total >= QUOTA.total;
-  q.gaps = needGroups > 0 || q.needFemale > 0 || !q.full;
-  q.state = q.total === 0 ? "none" : !q.gaps ? "good" : q.full ? "bad" : "warn";
+  q.lowFemale = q.total > 0 && q.needFemale > 0;
+  q.state = q.total === 0 ? "none" : q.lowFemale ? "bad" : needGroups ? "warn" : "good";
   return q;
 }
 
@@ -547,44 +544,41 @@ function renderQuotas() {
   const nWarn = rows.filter(r => r.q.state === "warn").length;
   const needSum = Object.fromEntries(GROUPS.map(([k]) => [k, rows.reduce((s, r) => s + r.q.needs[k], 0)]));
   const needFem = rows.reduce((s, r) => s + r.q.needFemale, 0);
-  const overSum = rows.reduce((s, r) => s + Math.max(0, r.q.total - QUOTA.total), 0);
   const unpaidSum = rows.reduce((s, r) => s + r.q.unpaid, 0);
   document.getElementById("qTiles").innerHTML = `
-    <div class="tile bad"><b>${nBad}</b><span>✕ wards at 60+ but still missing groups / women</span></div>
-    <div class="tile"><b>${nWarn}</b><span>! wards in progress</span></div>
-    <div class="tile good"><b>${nGood}</b><span>✓ wards complete (60, groups ≥ 10, 18 women)</span></div>
+    <div class="tile bad"><b>${nBad}</b><span>✕ wards with women below 30%</span></div>
+    <div class="tile"><b>${nWarn}</b><span>! wards with groups still under 10</span></div>
+    <div class="tile good"><b>${nGood}</b><span>✓ wards with every group ≥ 10 and ≥ 30% women</span></div>
     <div class="tile"><b>${Object.values(needSum).reduce((a, b) => a + b, 0)}</b><span>group samples still needed to reach 10 each (${rows.length} wards shown)</span></div>
-    <div class="tile"><b>${unpaidSum}</b><span>accepted but not paid (over sampling / deduction)${overSum ? ` · ${overSum} above the 60 cap` : ""}</span></div>`;
+    <div class="tile"><b>${unpaidSum}</b><span>accepted but not paid (over sampling)</span></div>`;
 
   const maxNeed = Math.max(1, ...Object.values(needSum), needFem);
   document.getElementById("qNeedTitle").textContent = `Samples still needed — total over the ${rows.length} wards shown`;
   document.getElementById("qNeed").innerHTML =
     GROUPS.map(([k, label]) => `<div class="hbar"><span>${label}</span><div class="b"><i style="width:${100 * needSum[k] / maxNeed}%;background:${needSum[k] ? C.bad : C.good}"></i></div><span class="v">${needSum[k]}</span></div>`).join("") +
-    `<div class="hbar"><span>Female (to reach 18 per ward)</span><div class="b"><i style="width:${100 * needFem / maxNeed}%;background:${needFem ? C.bad : C.good}"></i></div><span class="v">${needFem}</span></div>`;
+    `<div class="hbar"><span>Female (to reach 30% per ward)</span><div class="b"><i style="width:${100 * needFem / maxNeed}%;background:${needFem ? C.bad : C.good}"></i></div><span class="v">${needFem}</span></div>`;
 
-  const stChip = { bad: '<span class="st bad">✕ 60+, still missing</span>', warn: '<span class="st warn">! In progress</span>',
-                   good: '<span class="st good">✓ Complete</span>', none: '<span class="st grey">Not started</span>' };
+  const stChip = { bad: '<span class="st bad">✕ Women below 30%</span>', warn: '<span class="st warn">! Groups under 10</span>',
+                   good: '<span class="st good">✓ Targets met</span>', none: '<span class="st grey">Not started</span>' };
   const body = rows.map(({ p, q }) => {
-    const alarm = q.full;
-    const focus = [...GROUPS.filter(([k]) => q.needs[k] > 0).map(([k, l]) => `<span class="chip ${alarm ? "low" : ""}">${l}: ${q.needs[k]}</span>`),
-                   q.needFemale ? `<span class="chip ${alarm ? "low" : ""}">Female: ${q.needFemale}</span>` : "",
-                   q.needAny ? `<span class="chip">Any type: ${q.needAny}</span>` : ""].join("");
+    const focus = [...GROUPS.filter(([k]) => q.needs[k] > 0).map(([k, l]) => `<span class="chip">${l}: ${q.needs[k]}</span>`),
+                   q.needFemale ? `<span class="chip low">Female: ${q.needFemale}</span>` : ""].join("");
     const over = [...GROUPS.filter(([k]) => q.g[k] > QUOTA.perGroup).map(([k, l]) => `${l} +${q.g[k] - QUOTA.perGroup}`),
-                  extra(q) > QUOTA.maxSometimes ? `extra types +${extra(q) - QUOTA.maxSometimes}` : ""].filter(Boolean).join(", ");
+                  other(q) > QUOTA.maxOther ? `other types +${other(q) - QUOTA.maxOther}` : ""].filter(Boolean).join(", ");
     const fp = q.total ? Math.round(100 * q.female / q.total) : 0;
     return `<tr class="${q.state === "bad" ? "bad" : ""}">
       <td style="white-space:nowrap"><b>Ward ${p.ward}</b><br><span class="note"><span class="sw" style="background:${p.colour}"></span>Team ${p.team} · ${p.team_name}</span></td>
       <td>${stChip[q.state]}</td>
-      <td>${bullet(q.total, QUOTA.total, false)}${q.out ? `<div class="ownote">${q.out} with no sample type</div>` : ""}${q.unpaid ? `<div class="ownote" style="color:var(--bad)">${q.unpaid} not paid</div>` : ""}</td>
-      ${GROUPS.map(([k]) => `<td>${bullet(q.g[k], QUOTA.minGroup, alarm, "", QUOTA.perGroup)}</td>`).join("")}
-      <td><div class="bul"><div class="bt">${extra(q)} of max ${QUOTA.maxSometimes}${extra(q) > QUOTA.maxSometimes ? ` · <span class="need" style="color:var(--warn)">+${extra(q) - QUOTA.maxSometimes} over</span>` : ""}</div>
-        <div class="ownote">sometimes ${q.g.s} · 25+ not reg. ${q.g.u}</div></div></td>
-      <td>${bullet(q.female, FEMALE_TARGET, alarm)}<div class="ownote" style="${q.total && fp < 30 ? "color:var(--bad);font-weight:600" : ""}">${fp}% female</div></td>
+      <td><div class="bul"><div class="bt"><b>${q.total}</b> accepted</div></div>${q.unpaid ? `<div class="ownote" style="color:var(--bad)">${q.unpaid} not paid</div>` : ""}</td>
+      ${GROUPS.map(([k]) => `<td>${bullet(q.g[k], QUOTA.minGroup, false, "", QUOTA.perGroup)}</td>`).join("")}
+      <td><div class="bul"><div class="bt">${other(q)} of max ${QUOTA.maxOther}${other(q) > QUOTA.maxOther ? ` · <span class="need" style="color:var(--warn)">+${other(q) - QUOTA.maxOther} over</span>` : ""}</div>
+        <div class="ownote">sometimes ${q.g.s} · 25+ not reg. ${q.g.u} · no type ${q.out}</div></div></td>
+      <td>${bullet(q.female, q.femTarget, q.lowFemale)}<div class="ownote" style="${q.lowFemale ? "color:var(--bad);font-weight:600" : ""}">${fp}% female</div></td>
       <td><div class="chips">${focus || '<span class="st good">✓ nothing</span>'}</div>${over ? `<div class="ownote">Over-collected (not paid): ${over}</div>` : ""}</td>
     </tr>`;
   }).join("");
-  document.getElementById("qTable").innerHTML = `<thead><tr><th>Ward</th><th>Status</th><th>Total (of 60)</th>
-    ${GROUPS.map(([, l]) => `<th>${l} (min 10 · max 15)</th>`).join("")}<th>Sometimes votes + 25+ not registered (max 20 together)</th><th>Female (18 = 30%)</th><th>Still needed — focus here</th></tr></thead><tbody>${body}</tbody>`;
+  document.getElementById("qTable").innerHTML = `<thead><tr><th>Ward</th><th>Status</th><th>Total</th>
+    ${GROUPS.map(([, l]) => `<th>${l} (target 10 · paid up to 15)</th>`).join("")}<th>Other types: sometimes votes, 25+ not registered, no type (paid up to 20)</th><th>Female (30%)</th><th>Still needed — focus here</th></tr></thead><tbody>${body}</tbody>`;
   document.getElementById("qPayNote").textContent = `So far: ${DATA.meta.unpaid_accepted ?? 0} accepted survey(s) are not paid.`;
 }
 
@@ -622,14 +616,14 @@ function renderQuotaReport() {
   document.getElementById("reportDoc").innerHTML = `
     <div class="kicker">DNCC Civic Survey · Ward quota status</div>
     <h1>Ward quotas — ${esc(teamTxt)}</h1>
-    <div class="meta">Rule per ward: <b>60</b> accepted interviews, <b>10 to 15</b> in each group, “sometimes votes” and “25+ not registered (future DNCC voter)”
-      as extra types (count in the 60, at most 20 together), at least <b>18 female (30%)</b>.
+    <div class="meta">Rule per ward: at least <b>10</b> in each group, at least <b>30% women</b> (warning only). Paid: up to <b>15</b> per group and up to
+      <b>20</b> for all other types together (sometimes votes, 25+ future DNCC voters, no sample type).
       Age 25+ must be registered voters; non-registered 18–24 count as “18–24 · didn't vote”.
-      Over sampling is kept as an accepted sample but <b>not paid</b>; at 60 with fewer than 18 women, one payment is deducted per missing woman.<br>
+      Over sampling is kept as an accepted sample but <b>not paid</b>.<br>
       Sorted by <b>${SORT_LABEL[document.getElementById("qSort").value]}</b> · ${shown} ward(s) shown
       ${document.getElementById("qAll").checked ? "(including wards with no interviews)" : ""}<br>
       Data as of ${DATA.meta.updated_label} · Printed ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-      · <span class="st bad">✕ red</span> = ward at 60+ but still missing groups — collect only what is listed under “Still needed”.</div>
+      · <span class="st bad">✕ red</span> = women below 30% — collect what is listed under “Still needed”.</div>
     <div class="tiles avoid" style="grid-template-columns:repeat(5,1fr)">${document.getElementById("qTiles").innerHTML}</div>
     <div class="avoid"><h3>${document.getElementById("qNeedTitle").textContent}</h3>${document.getElementById("qNeed").innerHTML}</div>
     <h3>Wards</h3>
@@ -705,7 +699,7 @@ function renderReport() {
     const wq = wardQuota(SUBS.filter(s => s.accepted && s.ward === w));
     const needs = [...GROUPS.filter(([k]) => wq.needs[k] > 0).map(([k]) => `${SHORT[k]} ${wq.needs[k]}`),
                    wq.needFemale ? `F ${wq.needFemale}` : ""].filter(Boolean).join(" · ");
-    const wardNeeds = `<span style="font-size:11px">${needs || "✓ all met"}</span>${wq.full && needs ? '<br><span class="st bad" style="font-size:10.5px">✕ 60+, still missing</span>' : ""}`;
+    const wardNeeds = `<span style="font-size:11px">${needs || "✓ all met"}</span>${wq.lowFemale ? '<br><span class="st bad" style="font-size:10.5px">✕ women below 30%</span>' : ""}`;
     if (!ws.length) return `<tr><td>${label}</td><td colspan="9" class="note">No surveys in this period</td><td>${wardNeeds}</td></tr>`;
     const gg = { o_v: 0, o_n: 0, y_v: 0, y_n: 0, s: 0, u: 0 }; let f = 0;
     for (const s of wa) { const k = group(s); if (k) gg[k]++; if (s.gender === "Female") f++; }
@@ -753,12 +747,12 @@ function renderReport() {
       ${ratioRow("Female (of all accepted)", fem, femTgt, acc.length)}
       </tbody></table>
       <p class="ownote">Target for each group = 25% of the surveyor's ${inGroups} accepted surveys that fall in a group; female target = 30% of all ${acc.length} accepted.
-        ${g.s} accepted survey(s) are “${SOMETIMES}” and ${g.u} are “${FUTURE}” (extra sample types, counted in the ward's 60);
+        ${g.s} accepted survey(s) are “${SOMETIMES}” and ${g.u} are “${FUTURE}” (other types, paid up to 20 together per ward);
         ${notIn} have no sample type (age, voter status or Q8 missing / refused).</p></div>
     <div class="avoid"><div class="rsec">By ward</div>
     <p class="ownote">Each cell = accepted surveys / target. Targets per ward are the same balanced mix: 25% of the surveyor's accepted surveys
       in that ward that fall in a group, and 30% female. V = voted, N = didn't vote. Red = below target.
-      “Ward still needs” = what the whole ward still needs from all teams (60 in total, at least 10 per group, 18 female).</p>
+      “Ward still needs” = what the whole ward still needs from all teams (at least 10 per group, 30% women).</p>
     ${wardTable(`Assigned wards (${s0.assigned.length})`, s0.assigned, "No assigned wards.")}</div>
     ${wardTable(`Wards covered outside the assignment (${outsideWards.length})`, outsideWards, "None in this period.")}
     <div class="rsec">Details</div>
