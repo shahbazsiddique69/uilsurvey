@@ -66,6 +66,21 @@
   .attr .kv .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
   .attr .kv .p { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; font-size: 12px; }
   .hint { font-size: 12.5px; color: var(--muted); }
+  /* sample-type bars of a clicked ward (map tab) */
+  .stw { padding: 6px 10px 8px; border-top: 1px dashed var(--line); }
+  .stw:first-of-type { border-top: 0; }
+  .stw .h { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+  .stw .h span { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+  .sbar { display: grid; grid-template-columns: 118px 1fr 76px; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
+  .sbar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sbar .b { height: 12px; background: #eceff2; border-radius: 3px; position: relative; }
+  .sbar .b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+  .sbar .b em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #1d232b; }
+  .sbar .b em.max { background: none; border-left: 2px dashed #1d232b; }
+  .sbar .v { font-variant-numeric: tabular-nums; text-align: right; }
+  .sbar .v b { font-weight: 600; }
+  .slgd { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 10px 8px; font-size: 11px; color: var(--muted); }
+  .slgd i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 3px; }
   #lock { position: fixed; inset: 0; z-index: 10000; background: var(--bg); display: flex; align-items: center; justify-content: center; }
   .lockbox { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 28px 20px; width: min(360px, 92vw); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
   .lockbox input { width: 100%; padding: 9px 11px; border: 1px solid #cfd5db; border-radius: 8px; font: inherit; margin: 6px 0 10px; }
@@ -447,7 +462,34 @@ function renderAttr(byWard, total) {
     `<div class="grp">Voter status</div>` + kv("Registered in this area", a.here, n) + kv("Registered elsewhere", a.elsewhere, n) + kv("Not registered", a.notreg, n) +
     `<div class="grp">Voting</div>` + kv("Voted (sometimes / always)", a.voted, n) + kv("Didn't vote (never / no chance yet)", a.notvoted, n) +
     (a.notAsked ? kv("Not asked (not registered)", a.notAsked, n) : "") + (a.noAnswer ? kv("Other (don't know / refused / blank)", a.noAnswer, n) : "") +
-    kv("Registered voter, voted", a.regVoted, n) + kv("Registered voter, didn't vote", a.regNotVoted, n);
+    kv("Registered voter, voted", a.regVoted, n) + kv("Registered voter, didn't vote", a.regNotVoted, n) +
+    sampleTypeBars(ws);   // bar chart per clicked ward, at the end of the details
+}
+
+// Bar chart of the sample types of each clicked ward: all ACCEPTED surveys of the ward (same counts as the
+// Ward quotas tab; the map filters do not apply). Solid line = target 10, dashed line = paid up to 15 (20 for other types).
+function sampleTypeBars(ws) {
+  if (!ws.length) return "";
+  const rows = [...GROUPS, ["other", "Other types"]];
+  const charts = ws.map(w => {
+    const q = wardQuota(SUBS.filter(s => s.accepted && s.ward === w));
+    const val = k => k === "other" ? other(q) : q.g[k];
+    const scale = Math.max(QUOTA.maxOther, ...rows.map(([k]) => val(k)));
+    const fp = q.total ? Math.round(100 * q.female / q.total) : 0;
+    const bars = rows.map(([k, l]) => {
+      const v = val(k), isOther = k === "other", max = isOther ? QUOTA.maxOther : QUOTA.perGroup;
+      const colour = v > max ? C.acc : isOther ? C.none : v >= QUOTA.minGroup ? C.good : C.warn;
+      const note = v > max ? `+${v - max} over` : isOther ? `max ${max}` : v >= QUOTA.minGroup ? "✓ met" : `need ${QUOTA.minGroup - v}`;
+      const marks = (isOther ? "" : `<em style="left:${100 * QUOTA.minGroup / scale}%" title="Target ${QUOTA.minGroup}"></em>`) +
+                    `<em class="max" style="left:${100 * max / scale}%" title="Paid up to ${max}"></em>`;
+      return `<div class="sbar"><span title="${l}">${l}</span><div class="b"><i style="width:${100 * v / scale}%;background:${colour}"></i>${marks}</div>
+        <span class="v"><b>${v}</b> <span style="color:${v > max ? C.acc : !isOther && v < QUOTA.minGroup ? "var(--warn)" : "var(--muted)"}">${note}</span></span></div>`;
+    }).join("");
+    return `<div class="stw"><div class="h">Ward ${w}<span>${q.total} accepted · ${fp}% female${q.lowFemale ? ' <b style="color:var(--bad)">✕ &lt;30%</b>' : ""}</span></div>${bars}</div>`;
+  }).join("");
+  return `<div class="grp" id="stBars">Sample types (accepted surveys)</div>${charts}
+    <div class="slgd"><span><i style="background:${C.good}"></i>target 10 met</span><span><i style="background:${C.warn}"></i>below 10</span>
+      <span><i style="background:${C.acc}"></i>over paid limit</span><span>│ target 10 · ┆ paid up to 15 (other types 20)</span></div>`;
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -863,7 +905,11 @@ async function init(geo, data) {
       const w = f.properties.ward;
       layers[w] = layer;
       layer.bindTooltip("", { sticky: true });
-      layer.on("click", () => { selected.has(w) ? selected.delete(w) : selected.add(w); render(); });
+      layer.on("click", () => {
+        const adding = !selected.has(w);
+        adding ? selected.add(w) : selected.delete(w); render();
+        if (adding) document.getElementById("stBars")?.scrollIntoView({ behavior: "smooth", block: "start" });   // show its sample-type bars
+      });
       const [x, y] = f.properties.label;
       labels[w] = L.marker([y, x], { interactive: false, keyboard: false }).addTo(map);
     }
