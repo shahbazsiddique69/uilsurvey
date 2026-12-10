@@ -223,9 +223,8 @@
   <h2 style="margin:0">Ward quotas</h2>
   <p class="note" style="margin:4px 0 0">Each ward: <b>at least 10</b> in each of the four groups below, and at least <b>30% women</b>.
     <b>Voted</b> = Q8 মাঝে মাঝে যাই or প্রায় সবসময় যাই; <b>didn't vote</b> = কখনো যাই না or এখনো কোনো নির্বাচনে ভোট দেওয়ার সুযোগ হয়নি.
-    All other surveys — <b>25+ not registered who will become DNCC voters</b>
-    (ভবিষ্যতে ঢাকা উত্তর সিটি কর্পোরেশনের ভোটার হব) and surveys with no sample type (Q8 জানি না / উত্তর দিতে চাই না / blank) — are one shared “other types” pool.
-    Other 25+ non-registered are rejected (R13); a non-registered 18–24 counts as <b>18–24 · didn't vote</b>.</p>
+    All other surveys — <b>25+ not registered voters</b> and surveys with no sample type (Q8 জানি না / উত্তর দিতে চাই না / blank) — are one shared “other types” pool.
+    Surveys with no age are rejected (R15); a non-registered 18–24 counts as <b>18–24 · didn't vote</b>.</p>
   <p class="note" style="margin:4px 0 0"><b>Payment</b>: every survey that is not rejected is paid — there is no maximum per group or per ward
     (since 10 Dec 2026). Women below 30% is a warning only.</p>
   <div class="toolbar">
@@ -527,17 +526,17 @@ function renderSurveyors() {
 
 // ====================================================================== quotas (shared rules)
 // Sample-size targets per ward. Each of the 4 groups: target at least 10 (voted = sometimes / always, didn't vote =
-// never / no chance yet). All other surveys (25+ future DNCC voters, no sample type incl. Q8 don't know / refused)
+// never / no chance yet). All other surveys (25+ not registered, no sample type incl. Q8 don't know / refused)
 // form one "other types" pool. At least 30% women: a warning only.
 // Payment (since 10 Dec 2026): every survey that is not rejected is paid - no maximum per group or per ward.
 const QUOTA = { minGroup: 10, femaleShare: 0.30 };
 const femaleTarget = n => Math.ceil(n * QUOTA.femaleShare);
 const GROUPS = [["o_v", "25+ · voted"], ["o_n", "25+ · didn't vote"], ["y_v", "18–24 · voted"], ["y_n", "18–24 · didn't vote"]];
-const FUTURE = "25+ not registered (future DNCC voter)";
+const FUTURE = "25+ not registered";
 const TYPE_LABEL = Object.fromEntries([...GROUPS, ["u", FUTURE]]);
 const other = q => q.g.u + q.out;                                 // all other types together
 // sample type of one submission, worked out by the pipeline (same as for payment):
-// o_v / o_n / y_v / y_n, "u" = 25+ future DNCC voter, null = no type
+// o_v / o_n / y_v / y_n, "u" = 25+ not registered, null = no type
 const group = s => s.stype || null;
 const C = { good: "var(--good)", warn: "#d98c00", bad: "var(--bad)", none: "#b8c0c8", acc: "#3b6fb6", rej: "#c62828" };
 
@@ -659,9 +658,9 @@ function renderQuotaReport() {
     <div class="kicker">DNCC Civic Survey · Ward quota status</div>
     <h1>Ward quotas — ${esc(teamTxt)}</h1>
     <div class="meta">Rule per ward: at least <b>10</b> in each group, at least <b>30% women</b> (warning only). Paid: every survey that is not
-      rejected (no maximum per group or per ward). Other types = 25+ future DNCC voters and surveys with no sample type.
+      rejected (no maximum per group or per ward). Other types = 25+ not registered voters and surveys with no sample type.
       Voted = Q8 sometimes / always; didn't vote = never / no chance yet.
-      Age 25+ must be registered voters; non-registered 18–24 count as “18–24 · didn't vote”.
+      Non-registered 25+ are accepted (other types); non-registered 18–24 count as “18–24 · didn't vote”. Surveys with no age are rejected.
       <br>
       Sorted by <b>${SORT_LABEL[document.getElementById("qSort").value]}</b> · ${shown} ward(s) shown
       ${document.getElementById("qAll").checked ? "(including wards with no interviews)" : ""}<br>
@@ -710,7 +709,7 @@ function renderReport() {
   // group mix vs balanced target (25% of the surveyor's accepted surveys that are in a group)
   const g = { o_v: 0, o_n: 0, y_v: 0, y_n: 0, u: 0 }; let notIn = 0, fem = 0;
   for (const s of acc) { const k = group(s); if (k) g[k]++; else notIn++; if (s.gender === "Female") fem++; }
-  const inGroups = acc.length - notIn - g.u;          // 25+ future voters are not in the 4 groups
+  const inGroups = acc.length - notIn - g.u;          // 25+ not registered are not in the 4 groups
   const tgt = Math.round(inGroups * 0.25), femTgt = Math.ceil(acc.length * QUOTA.femaleShare);
   const mixMax = Math.max(1, tgt * 2, ...Object.values(g), fem, femTgt);
   const mixBar = (label, n, t) => {
