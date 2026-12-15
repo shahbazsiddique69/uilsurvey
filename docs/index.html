@@ -226,7 +226,8 @@
     All other surveys — <b>25+ not registered voters</b> and surveys with no sample type (Q8 জানি না / উত্তর দিতে চাই না / blank) — are one shared “other types” pool.
     Surveys with no age are rejected (R15); a non-registered 18–24 counts as <b>18–24 · didn't vote</b>.</p>
   <p class="note" style="margin:4px 0 0"><b>Payment</b>: every survey that is not rejected is paid — there is no maximum per group or per ward
-    (since 10 Dec 2026). Women below 30% is a warning only.</p>
+    (since 10 Dec 2026). Women below 30% is a warning only.
+    <b>From 14 Dec 2026</b> (remaining surveys): only the sample types and counts assigned to each of the three surveyors in their own wards are paid.</p>
   <div class="toolbar">
     <label class="check" style="margin:0"><input type="checkbox" id="qAll"> Show wards with no interviews yet</label>
     <label class="note" style="margin:0" for="qSort">Sort wards by</label>
@@ -658,7 +659,7 @@ function renderQuotaReport() {
     <div class="kicker">DNCC Civic Survey · Ward quota status</div>
     <h1>Ward quotas — ${esc(teamTxt)}</h1>
     <div class="meta">Rule per ward: at least <b>10</b> in each group, at least <b>30% women</b> (warning only). Paid: every survey that is not
-      rejected (no maximum per group or per ward). Other types = 25+ not registered voters and surveys with no sample type.
+      rejected (no maximum per group or per ward); from 14 Dec 2026 only the remaining-survey plan. Other types = 25+ not registered voters and surveys with no sample type.
       Voted = Q8 sometimes / always; didn't vote = never / no chance yet.
       Non-registered 25+ are accepted (other types); non-registered 18–24 count as “18–24 · didn't vote”. Surveys with no age are rejected.
       <br>
@@ -774,7 +775,7 @@ function renderReport() {
       <div><b>${mine.length}</b><span>surveys submitted</span></div>
       <div><b>${acc.length}</b><span>accepted (${pc(acc.length, mine.length)})</span></div>
       <div><b style="color:var(--bad)">${rej.length}</b><span>rejected (${pc(rej.length, mine.length)})</span></div>
-      <div><b>${acc.length}</b><span>paid (all accepted surveys)</span></div>
+      <div><b>${mine.filter(s => s.pay).length}</b><span>paid${mine.some(s => s.accepted && !s.pay) ? ` (${mine.filter(s => s.accepted && !s.pay).length} accepted, not paid: remaining-survey plan)` : ""}</span></div>
       <div><b>${outw.length}</b><span>outside the team's wards</span></div>
     </div>
     <div class="avoid"><h3>Surveys per day</h3>${dayChart}</div>
